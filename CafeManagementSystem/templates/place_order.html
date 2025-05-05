@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+
+{% block title %}Place Order - Café Management System{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <h2><i class="fas fa-cash-register me-2"></i>Place New Order</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h4 class="mb-0">Customer Information</h4>
+            </div>
+            <div class="card-body">
+                <form id="orderForm" action="{{ url_for('place_order') }}" method="post">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="customer_name" class="form-label">Customer Name*</label>
+                            <input type="text" class="form-control" id="customer_name" name="customer_name" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="table_number" class="form-label">Table Number</label>
+                            <input type="text" class="form-control" id="table_number" name="table_number">
+                        </div>
+                    </div>
+                
+                    <h4 class="mt-4 mb-3">Menu Items</h4>
+                    
+                    {% for category in menu_items|groupby('category.name') %}
+                    <div class="card mb-3">
+                        <div class="card-header bg-dark text-white">
+                            <h5 class="mb-0">{{ category.grouper }}</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <thead>
+                                        <tr>
+                                            <th>Item</th>
+                                            <th>Price</th>
+                                            <th style="width: 150px;">Quantity</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in category.list %}
+                                        <tr>
+                                            <td>
+                                                <label for="quantity_{{ item.id }}">{{ item.name }}</label>
+                                                {% if item.description %}
+                                                <small class="text-muted d-block">{{ item.description }}</small>
+                                                {% endif %}
+                                            </td>
+                                            <td>${{ "%.2f"|format(item.price) }}</td>
+                                            <td>
+                                                <input type="number" class="form-control item-quantity" 
+                                                    id="quantity_{{ item.id }}" 
+                                                    name="quantity_{{ item.id }}" 
+                                                    min="0" value="0"
+                                                    data-price="{{ item.price }}">
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                        <a href="{{ url_for('menu') }}" class="btn btn-outline-secondary me-md-2">Cancel</a>
+                        <button type="submit" class="btn btn-success" id="submitOrder">
+                            <i class="fas fa-check me-1"></i> Place Order
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card sticky-top" style="top: 20px;">
+            <div class="card-header bg-dark text-white">
+                <h4 class="mb-0">Order Summary</h4>
+            </div>
+            <div class="card-body">
+                <div id="orderSummary">
+                    <p class="text-center text-muted">No items selected</p>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between">
+                    <h5>Total:</h5>
+                    <h5 id="orderTotal">$0.00</h5>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const quantityInputs = document.querySelectorAll('.item-quantity');
+        const orderSummary = document.getElementById('orderSummary');
+        const orderTotal = document.getElementById('orderTotal');
+        const orderForm = document.getElementById('orderForm');
+        
+        // Function to update order summary
+        function updateOrderSummary() {
+            let total = 0;
+            let itemsSelected = false;
+            let summaryHTML = '';
+            
+            quantityInputs.forEach(input => {
+                const quantity = parseInt(input.value);
+                if (quantity > 0) {
+                    itemsSelected = true;
+                    const price = parseFloat(input.dataset.price);
+                    const itemTotal = quantity * price;
+                    total += itemTotal;
+                    
+                    const itemName = input.closest('tr').querySelector('label').textContent;
+                    summaryHTML += `
+                        <div class="d-flex justify-content-between mb-2">
+                            <div>
+                                <span>${quantity} x ${itemName}</span>
+                            </div>
+                            <div>$${itemTotal.toFixed(2)}</div>
+                        </div>
+                    `;
+                }
+            });
+            
+            if (itemsSelected) {
+                orderSummary.innerHTML = summaryHTML;
+            } else {
+                orderSummary.innerHTML = '<p class="text-center text-muted">No items selected</p>';
+            }
+            
+            orderTotal.textContent = `$${total.toFixed(2)}`;
+        }
+        
+        // Update summary when quantity changes
+        quantityInputs.forEach(input => {
+            input.addEventListener('change', updateOrderSummary);
+            input.addEventListener('input', updateOrderSummary);
+        });
+        
+        // Form submission validation
+        orderForm.addEventListener('submit', function(event) {
+            let hasItems = false;
+            quantityInputs.forEach(input => {
+                if (parseInt(input.value) > 0) {
+                    hasItems = true;
+                }
+            });
+            
+            if (!hasItems) {
+                event.preventDefault();
+                alert('Please select at least one item to place an order.');
+            }
+        });
+    });
+</script>
+{% endblock %}
